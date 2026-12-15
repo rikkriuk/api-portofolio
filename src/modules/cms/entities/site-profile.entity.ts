@@ -48,6 +48,12 @@ export class PortfolioSiteProfile extends Model {
   declare socials: Array<Record<string, any>>;
 
   @Column({
+    type: DataType.STRING(1000),
+    allowNull: true,
+  })
+  declare pdfUrl: string | null;
+
+  @Column({
     type: DataType.JSONB,
     allowNull: false,
     defaultValue: {},

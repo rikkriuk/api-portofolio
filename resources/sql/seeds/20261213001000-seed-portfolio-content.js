@@ -24,6 +24,8 @@ module.exports = {
           profilePhotoUrl:
             'https://media.licdn.com/dms/image/v2/D5603AQHR6Ax95c7BKA/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1714567570121?e=1798675200&v=beta&t=MV4m_EogAmdFo9EXImhpC9W-CpJcleMcky1-XORWVkw',
         }),
+        pdfUrl:
+          'https://docs.google.com/document/d/1nKpGcu3sPUYM49L_3wNS47XOlJUbspubtGHnKuUk8gU/edit?usp=sharing',
         hero: JSON.stringify({
           id: {
             helloBadge: 'HALO DUNIA!',

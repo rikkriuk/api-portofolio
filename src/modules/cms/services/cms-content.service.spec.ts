@@ -56,6 +56,45 @@ describe('CmsContentService', () => {
     expect(bundle.projects).toHaveLength(1);
   });
 
+  it('persists trimmed pdfUrl and clears empty pdfUrl in updateSiteProfile', async () => {
+    const save = jest.fn().mockImplementation(async function (this: any) {
+      return this;
+    });
+    const profileRecord: any = {
+      id: 'default',
+      pdfUrl: null,
+      general: {},
+      hero: {},
+      resume: {},
+      languages: [],
+      socials: [],
+      sections: {},
+    };
+    profileRecord.save = save.bind(profileRecord);
+
+    const profileModel = makeModelMock();
+    profileModel.findOrCreate.mockResolvedValue([profileRecord, false]);
+
+    const service = new CmsContentService(
+      profileModel,
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+    );
+
+    const updated = await service.updateSiteProfile({
+      pdfUrl: '  https://docs.google.com/document/d/abc/edit?usp=sharing  ',
+    });
+    expect(updated.pdfUrl).toBe('https://docs.google.com/document/d/abc/edit?usp=sharing');
+
+    const cleared = await service.updateSiteProfile({ pdfUrl: '   ' });
+    expect(cleared.pdfUrl).toBeNull();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects duplicate project slug on createProject', async () => {
     const projectModel = makeModelMock();
     projectModel.findOne.mockResolvedValue({ id: 'existing', slug: 'honda-orico' });

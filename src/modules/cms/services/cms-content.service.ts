@@ -147,6 +147,7 @@ export class CmsContentService {
       where: { id: 'default' },
       defaults: {
         id: 'default',
+        pdfUrl: null,
         general: {},
         hero: {},
         resume: {},
@@ -160,6 +161,10 @@ export class CmsContentService {
 
   async updateSiteProfile(dto: UpdateSiteProfileDto) {
     const profile = await this.getSiteProfile();
+    if (dto.pdfUrl !== undefined) {
+      const trimmed = typeof dto.pdfUrl === 'string' ? dto.pdfUrl.trim() : '';
+      profile.pdfUrl = trimmed.length > 0 ? trimmed : null;
+    }
     if (dto.general !== undefined) {
       profile.general = { ...(profile.general ?? {}), ...dto.general };
     }

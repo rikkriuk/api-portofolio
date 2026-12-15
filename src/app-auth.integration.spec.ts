@@ -91,9 +91,13 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
     })),
     getSiteProfile: jest.fn(async () => ({
       id: 'default',
+      pdfUrl: 'https://docs.google.com/document/d/abc/edit?usp=sharing',
       general: { brandName: 'RIKKRIUK.DEV' },
     })),
-    updateSiteProfile: jest.fn(),
+    updateSiteProfile: jest.fn(async (dto) => ({
+      id: 'default',
+      ...dto,
+    })),
     getDashboardStats: jest.fn(async () => ({
       techSkills: 18,
       softSkills: 4,
@@ -239,6 +243,16 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.id).toBe('default');
+        expect(res.body.pdfUrl).toContain('docs.google.com');
+      });
+
+    await request(app.getHttpServer())
+      .put('/v1/cms/profile')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ pdfUrl: 'https://docs.google.com/document/d/new-cv/edit?usp=sharing' })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.pdfUrl).toBe('https://docs.google.com/document/d/new-cv/edit?usp=sharing');
       });
 
     await request(app.getHttpServer())

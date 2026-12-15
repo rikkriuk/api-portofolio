@@ -32,10 +32,19 @@ async function bootstrap() {
 
   const corsOrigins = (process.env.CORS_ORIGINS ?? '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+
+  const originMatchers = corsOrigins.map((entry) => {
+    if (!entry.includes('*')) return entry;
+    const escaped = entry
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '[a-zA-Z0-9-]+');
+    return new RegExp(`^${escaped}$`);
+  });
+
   app.enableCors({
-    origin: corsOrigins.length > 0 ? corsOrigins : true,
+    origin: originMatchers.length > 0 ? originMatchers : true,
     credentials: true,
   });
 
