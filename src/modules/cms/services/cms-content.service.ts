@@ -31,6 +31,12 @@ import { PortfolioProject } from '../entities/portfolio-project.entity';
 import { PortfolioSkill, SkillKind } from '../entities/portfolio-skill.entity';
 import { PortfolioSiteProfile } from '../entities/site-profile.entity';
 import {
+  buildSafeResumeFilename,
+  fetchValidatedPdfBuffer,
+  resolveResumePdfSource,
+  toDirectPdfExportUrl,
+} from './resume-pdf.helper';
+import {
   findEntityOrThrow,
   listPaginated,
   softDeleteEntity,
@@ -184,6 +190,22 @@ export class CmsContentService {
       profile.sections = { ...(profile.sections ?? {}), ...dto.sections };
     }
     return profile.save();
+  }
+
+  async getDownloadableResumePdf(locale?: string): Promise<{
+    buffer: Buffer;
+    filename: string;
+  }> {
+    const profile = await this.profileModel.findByPk('default');
+    const sourceUrl = resolveResumePdfSource(profile, locale);
+    const exportUrl = toDirectPdfExportUrl(sourceUrl);
+    const buffer = await fetchValidatedPdfBuffer(exportUrl);
+    const filename = buildSafeResumeFilename(
+      typeof profile?.general?.fullName === 'string'
+        ? profile.general.fullName
+        : null,
+    );
+    return { buffer, filename };
   }
 
   // ---- Skills ----

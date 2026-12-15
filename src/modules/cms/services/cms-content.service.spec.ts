@@ -1,5 +1,10 @@
-import { ConflictException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { CmsContentService } from './cms-content.service';
+import {
+  buildSafeResumeFilename,
+  resolveResumePdfSource,
+  toDirectPdfExportUrl,
+} from './resume-pdf.helper';
 import { ProjectCategory } from '../entities/portfolio-project.entity';
 import { SkillKind } from '../entities/portfolio-skill.entity';
 
@@ -125,5 +130,74 @@ describe('CmsContentService', () => {
         highlightsEn: ['H1'],
       }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('resolves, sanitizes, and streams downloadable resume PDF', async () => {
+    expect(
+      toDirectPdfExportUrl(
+        'https://docs.google.com/document/d/doc-123/edit?usp=sharing',
+      ),
+    ).toBe('https://docs.google.com/document/d/doc-123/export?format=pdf');
+    expect(
+      toDirectPdfExportUrl(
+        'https://drive.google.com/file/d/file-99/view?usp=sharing',
+      ),
+    ).toBe('https://drive.google.com/uc?export=download&id=file-99');
+    expect(() => toDirectPdfExportUrl('http://127.0.0.1:3002/secret.pdf')).toThrow(
+      BadRequestException,
+    );
+    expect(buildSafeResumeFilename('Riki Ridwan!')).toBe('CV-Riki-Ridwan.pdf');
+    expect(() => resolveResumePdfSource(null, 'id')).toThrow(NotFoundException);
+
+    const profileModel = makeModelMock();
+    profileModel.findByPk.mockResolvedValue({
+      id: 'default',
+      pdfUrl: 'https://docs.google.com/document/d/doc-123/edit?usp=sharing',
+      general: { fullName: 'RIKI RIDWAN' },
+      resume: { en: { pdfUrl: 'https://example.com/en-cv.pdf' } },
+    });
+
+    const service = new CmsContentService(
+      profileModel,
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+      makeModelMock(),
+    );
+
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(async () =>
+      new Response(Buffer.from('%PDF-1.4\n...'), {
+        status: 200,
+        headers: { 'content-type': 'application/pdf' },
+      }),
+    ) as typeof fetch;
+
+    try {
+      const idRes = await service.getDownloadableResumePdf('id');
+      expect(idRes.filename).toBe('CV-RIKI-RIDWAN.pdf');
+      expect(idRes.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://docs.google.com/document/d/doc-123/export?format=pdf',
+        expect.anything(),
+      );
+
+      await service.getDownloadableResumePdf('en');
+      expect(global.fetch).toHaveBeenLastCalledWith(
+        'https://example.com/en-cv.pdf',
+        expect.anything(),
+      );
+
+      global.fetch = jest.fn(async () =>
+        new Response('<html>Login required</html>', { status: 200 }),
+      ) as typeof fetch;
+      await expect(service.getDownloadableResumePdf('id')).rejects.toThrow(
+        BadGatewayException,
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

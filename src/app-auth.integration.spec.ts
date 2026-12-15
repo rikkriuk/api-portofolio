@@ -94,6 +94,10 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
       pdfUrl: 'https://docs.google.com/document/d/abc/edit?usp=sharing',
       general: { brandName: 'RIKKRIUK.DEV' },
     })),
+    getDownloadableResumePdf: jest.fn(async () => ({
+      buffer: Buffer.from('%PDF-1.4 mock'),
+      filename: 'CV-Riki-Ridwan.pdf',
+    })),
     updateSiteProfile: jest.fn(async (dto) => ({
       id: 'default',
       ...dto,
@@ -197,6 +201,15 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.profile.general.brandName).toBe('RIKKRIUK.DEV');
+      });
+
+    await request(app.getHttpServer())
+      .get('/v1/public/portfolio/resume/download?locale=id')
+      .expect(200)
+      .expect((res) => {
+        expect(res.headers['content-type']).toContain('application/pdf');
+        expect(res.headers['content-disposition']).toContain('attachment');
+        expect(res.headers['content-disposition']).toContain('CV-Riki-Ridwan.pdf');
       });
 
     await request(app.getHttpServer())
