@@ -9,6 +9,7 @@ import { MeController } from './modules/auth-demo/me.controller';
 import { CmsModule } from './modules/cms/cms.module';
 import { ContactModule } from './modules/contact/contact.module';
 import { HealthController } from './modules/health/health.controller';
+import { LettersModule } from './modules/letters/letters.module';
 import { PORTFOLIO_PERMISSIONS } from './portfolio.permissions';
 
 @Module({
@@ -50,6 +51,7 @@ import { PORTFOLIO_PERMISSIONS } from './portfolio.permissions';
     }),
     ContactModule,
     CmsModule,
+    LettersModule,
   ],
   controllers: [HealthController, MeController],
 })

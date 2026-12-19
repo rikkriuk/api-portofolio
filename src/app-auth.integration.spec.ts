@@ -27,6 +27,10 @@ import { ContactService } from './modules/contact/contact.service';
 import { ContactController } from './modules/contact/controllers/contact.controller';
 import { PublicContactController } from './modules/contact/controllers/public-contact.controller';
 import { HealthController } from './modules/health/health.controller';
+import { CmsLettersController } from './modules/letters/controllers/cms-letters.controller';
+import { LettersController } from './modules/letters/controllers/letters.controller';
+import { LetterAccessGuard } from './modules/letters/letter-access.guard';
+import { LettersService } from './modules/letters/letters.service';
 import { SupabaseStorageService } from './modules/storage/supabase-storage.service';
 import { PORTFOLIO_PERMISSIONS } from './portfolio.permissions';
 
@@ -135,6 +139,46 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
     ),
   };
 
+  const mockLettersService = {
+    verifyAccess: jest.fn(async (dto: { name: string; code?: string }) => {
+      if (dto.name !== 'Allowed Person') {
+        return { statusCode: 401, body: { ok: false, message: 'Mismatch' } };
+      }
+      if (!dto.code) {
+        return { statusCode: 200, body: { ok: false, nameValid: true, requiresCode: true } };
+      }
+      if (dto.code !== '112233') {
+        return { statusCode: 401, body: { ok: false, message: 'Wrong PIN' } };
+      }
+      return {
+        statusCode: 200,
+        body: { ok: true, token: 'scoped-letter-token', expiresInMinutes: 60 },
+      };
+    }),
+    authenticateRecipientToken: jest.fn(async (token: string) =>
+      token === 'scoped-letter-token'
+        ? { id: 'letter-1', slug: 'default', isActive: true, tokenVersion: 1 }
+        : null,
+    ),
+    getVerifiedContent: jest.fn(() => ({
+      ok: true,
+      recipientName: 'Allowed Person',
+      title: 'Untuk',
+      moments: [],
+    })),
+    getCmsLetterDetail: jest.fn(async () => ({
+      id: 'letter-1',
+      slug: 'default',
+      isActive: true,
+      hasAccessCode: true,
+    })),
+    updateCmsLetter: jest.fn(async (_slug: string, dto: Record<string, any>) => ({
+      id: 'letter-1',
+      ...dto,
+    })),
+    revokeRecipientSessions: jest.fn(async () => ({ ok: true, tokenVersion: 2 })),
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -159,6 +203,8 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
         CmsEducationsController,
         CmsCertificatesController,
         CmsUploadController,
+        LettersController,
+        CmsLettersController,
       ],
       providers: [
         { provide: LOCAL_AUTH_VERIFIER_TOKEN, useValue: mockVerifier },
@@ -174,6 +220,8 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
         { provide: ContactService, useValue: mockContactService },
         { provide: CmsContentService, useValue: mockCmsService },
         { provide: SupabaseStorageService, useValue: mockStorageService },
+        { provide: LettersService, useValue: mockLettersService },
+        LetterAccessGuard,
       ],
     }).compile();
 
@@ -357,6 +405,45 @@ describe('API Portofolio Integration with @rikkriuk/libs-auth', () => {
       .expect(201)
       .expect((res) => {
         expect(res.body.category).toBe('REACT');
+      });
+
+    // Private letters isolation & RBAC checks
+    await request(app.getHttpServer()).get('/v1/letters/content').expect(401);
+    await request(app.getHttpServer()).get('/v1/letters/audio').expect(401);
+    await request(app.getHttpServer())
+      .get('/v1/letters/content')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/v1/cms/letters/default')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/v1/cms/letters/default')
+      .set('Authorization', 'Bearer scoped-letter-token')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/v1/cms/letters/default')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.hasAccessCode).toBe(true);
+      });
+    await request(app.getHttpServer())
+      .post('/v1/letters/verify')
+      .send({ name: 'Allowed Person', code: '112233' })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.token).toBe('scoped-letter-token');
+      });
+    await request(app.getHttpServer())
+      .get('/v1/letters/content')
+      .set('Authorization', 'Bearer scoped-letter-token')
+      .expect(200)
+      .expect((res) => {
+        expect(res.headers['cache-control']).toContain('no-store');
+        expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+        expect(res.body.recipientName).toBe('Allowed Person');
       });
   });
 });
