@@ -86,6 +86,12 @@ export class PortfolioProject extends Model {
   declare repoUrl: string | null;
 
   @Column({
+    type: DataType.STRING(60),
+    allowNull: true,
+  })
+  declare totalUsers: string | null;
+
+  @Column({
     type: DataType.JSONB,
     allowNull: false,
     defaultValue: [],

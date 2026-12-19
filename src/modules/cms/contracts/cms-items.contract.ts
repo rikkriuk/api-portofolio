@@ -162,6 +162,12 @@ export class CreateProjectDto {
   @MaxLength(500)
   repoUrl?: string;
 
+  @ApiPropertyOptional({ example: '1.000+' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  totalUsers?: string | null;
+
   @ApiProperty({ type: [String] })
   @IsArray()
   @IsString({ each: true })

@@ -270,15 +270,28 @@ export class CmsContentService {
     if (existing) {
       throw new ConflictException('Project slug already exists');
     }
+    const totalUsers =
+      dto.totalUsers === undefined
+        ? undefined
+        : dto.totalUsers?.trim() || null;
     return this.projectModel.create({
       ...dto,
       slug,
+      ...(totalUsers !== undefined ? { totalUsers } : {}),
       sortOrder: dto.sortOrder ?? 0,
       isActive: dto.isActive ?? true,
     });
   }
 
   async updateProject(id: string, dto: UpdateProjectDto) {
+    const totalUsers =
+      dto.totalUsers === undefined
+        ? undefined
+        : dto.totalUsers?.trim() || null;
+    const payload = {
+      ...dto,
+      ...(totalUsers !== undefined ? { totalUsers } : {}),
+    };
     if (dto.slug) {
       const slug = dto.slug.trim().toLowerCase();
       const conflict = await this.projectModel.findOne({
@@ -287,9 +300,9 @@ export class CmsContentService {
       if (conflict) {
         throw new ConflictException('Project slug already exists');
       }
-      return updateEntity(this.projectModel, id, { ...dto, slug }, 'Project');
+      return updateEntity(this.projectModel, id, { ...payload, slug }, 'Project');
     }
-    return updateEntity(this.projectModel, id, dto, 'Project');
+    return updateEntity(this.projectModel, id, payload, 'Project');
   }
 
   deleteProject(id: string) {
